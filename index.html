@@ -3,275 +3,509 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>互動低面數暴龍</title>
+    <title>CYBER DINO 2.0 - 互動式科技暴龍</title>
     <style>
-        body {
+        body, html {
             margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
             overflow: hidden;
-            background-color: #1a1a2e;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0b0b16;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            user-select: none;
         }
         #canvas-container {
-            width: 100vw;
-            height: 100vh;
-        }
-        #instructions {
+            width: 100%;
+            height: 100%;
             position: absolute;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%);
+            top: 0;
+            left: 0;
+        }
+        .ui-overlay {
+            position: absolute;
+            z-index: 10;
             color: #fff;
-            background: rgba(0, 0, 0, 0.6);
-            padding: 10px 20px;
-            border-radius: 20px;
             pointer-events: none;
-            text-align: center;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-            border: 1px solid #0f4c81;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-sizing: border-box;
+            padding: 30px;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
         h1 {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            color: #00f2fe;
             margin: 0;
-            font-size: 24px;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 3px;
             text-transform: uppercase;
-            letter-spacing: 2px;
-            text-shadow: 0 0 10px #00f2fe;
+            background: linear-gradient(45deg, #00ffcc, #0077ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 255, 204, 0.2);
+        }
+        .status-box {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 255, 204, 0.3);
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            color: #00ffcc;
+            font-size: 14px;
+        }
+        .instruction-panel {
+            align-self: center;
+            background: rgba(10, 10, 22, 0.8);
+            border: 1.5px solid #0077ff;
+            box-shadow: 0 0 15px rgba(0, 119, 255, 0.4);
+            padding: 15px 30px;
+            border-radius: 30px;
+            text-align: center;
+            font-size: 16px;
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+            animation: pulse 2s infinite alternate;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .instruction-panel span {
+            color: #00ffcc;
+            font-weight: bold;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 10px rgba(0, 119, 255, 0.3); }
+            100% { box-shadow: 0 0 20px rgba(0, 255, 204, 0.6); }
         }
     </style>
+    <!-- 引入穩定版 Three.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
 
-    <h1>Interactive T-Rex</h1>
-    <div id="instructions">移動滑鼠：讓恐龍看著你 | 點擊滑鼠：讓恐龍咆哮！</div>
+    <div class="ui-overlay">
+        <header>
+            <h1>CYBER DINO v2.0</h1>
+            <div class="status-box" id="status">STATUS: STANDBY</div>
+        </header>
+        
+        <div class="instruction-panel">
+            [ <span>移動滑鼠</span>：控制視角與視線 | <span>點擊畫面</span>：釋放機械咆哮 ]
+        </div>
+    </div>
+
     <div id="canvas-container"></div>
 
     <script>
-        // --- 初始化場景、相機與渲染器 ---
+        // 修正上版本 bug：改用正確的 JavaScript 十六進位數值格式 (0x開頭)
+        const CONFIG = {
+            colorBg: 0x0b0b16,
+            colorSkin: 0x2e7d32,     // 質感科技綠
+            colorBelly: 0x81c784,    // 明亮腹部
+            colorEye: 0xff1744,      // 暴虐發光紅眼
+            colorTooth: 0xf5f5f5,    // 象牙白牙齒
+            colorMetal: 0x37474f,    // 關節金屬件
+            colorFloor: 0x151525,    // 暗色底盤
+            colorGrid: 0x00ffcc      // 霓虹網格
+        };
+
+        // 1. 初始化 3D 場景與霧氣
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(#1a1a2e);
-        scene.fog = new THREE.FogExp2(#1a1a2e, 0.015);
+        scene.background = new THREE.Color(CONFIG.colorBg);
+        scene.fog = new THREE.FogExp2(CONFIG.colorBg, 0.02);
 
-        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(0, 5, 25);
+        // 2. 專業相機角度
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 3, 13);
+        camera.lookAt(0, 0, 0);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        // 3. 高效能 WebGL 渲染器
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
 
-        // --- 燈光設定 ---
-        const ambientLight = new THREE.AmbientLight(#ffffff, 0.4);
+        // 4. 三點光源配置（打造賽博朋克金屬質感）
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
         scene.add(ambientLight);
 
-        const dirLight = new THREE.DirectionalLight(#00f2fe, 0.8);
-        dirLight.position.set(10, 20, 10);
-        dirLight.castShadow = true;
-        dirLight.shadow.mapSize.width = 2048;
-        dirLight.shadow.mapSize.height = 2048;
-        scene.add(dirLight);
+        // 主舞台射燈（青色，投射陰影）
+        const spotLight = new THREE.SpotLight(0x00ffcc, 2.5);
+        spotLight.position.set(8, 15, 6);
+        spotLight.angle = Math.PI / 4;
+        spotLight.penumbra = 0.8;
+        spotLight.castShadow = true;
+        spotLight.shadow.mapSize.width = 1024;
+        spotLight.shadow.mapSize.height = 1024;
+        scene.add(spotLight);
 
-        const backLight = new THREE.DirectionalLight(#4facfe, 0.5);
-        backLight.position.set(-10, 10, -10);
-        scene.add(backLight);
+        // 逆向輪廓光（霓虹紅，勾勒邊邊角角）
+        const rimLight = new THREE.DirectionalLight(0xff0055, 1.8);
+        rimLight.position.set(-8, 6, -6);
+        scene.add(rimLight);
 
-        // --- 地面 ---
-        const floorGeo = new THREE.PlaneGeometry(100, 100);
-        const floorMat = new THREE.MeshStandardMaterial({ color: #232342, roughness: 0.8 });
-        const floor = new THREE.Mesh(floorGeo, floorMat);
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -6;
-        floor.receiveShadow = true;
-        scene.add(floor);
+        // 5. 製作高科技發光旋轉底盤
+        const floorGroup = new THREE.Group();
+        
+        // 圓柱形底座
+        const baseGeo = new THREE.CylinderGeometry(6.5, 7, 0.4, 32);
+        const baseMat = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.colorFloor, 
+            roughness: 0.4, 
+            metalness: 0.8 
+        });
+        const base = new THREE.Mesh(baseGeo, baseMat);
+        base.position.y = -3.2;
+        base.receiveShadow = true;
+        floorGroup.add(base);
 
-        // --- 建立低面數恐龍 (Low-Poly T-Rex) ---
-        const dinoGroup = new THREE.Group();
-        const skinMaterial = new THREE.MeshStandardMaterial({ color: #3066be, roughness: 0.6, flatShading: true });
-        const bellyMaterial = new THREE.MeshStandardMaterial({ color: #b4c5e4, roughness: 0.6, flatShading: true });
-        const eyeMaterial = new THREE.MeshBasicMaterial({ color: #00f2fe });
-        const toothMaterial = new THREE.MeshStandardMaterial({ color: #ffffff, roughness: 0.5 });
+        // 旋轉霓虹電網
+        const gridHelper = new THREE.GridHelper(13, 16, CONFIG.colorGrid, 0x004433);
+        gridHelper.position.y = -2.99;
+        floorGroup.add(gridHelper);
+        scene.add(floorGroup);
 
-        // 身體
-        const bodyGeo = new THREE.BoxGeometry(4, 5, 6);
-        const body = new THREE.Mesh(bodyGeo, skinMaterial);
-        body.position.y = 1;
+        // 6. 建構恐龍模型（Low-Poly 質感霸王龍）
+        const dino = new THREE.Group();
+        
+        // 共用材質定義（包含發光屬性）
+        const skinMat = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.colorSkin, 
+            roughness: 0.6, 
+            metalness: 0.1,
+            flatShading: true 
+        });
+        const bellyMat = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.colorBelly, 
+            roughness: 0.6, 
+            flatShading: true 
+        });
+        const eyeMat = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.colorEye, 
+            emissive: CONFIG.colorEye,
+            emissiveIntensity: 2.0 // 讓雙眼真的發光
+        });
+        const toothMat = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.colorTooth, 
+            roughness: 0.2 
+        });
+        const jointMat = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.colorMetal, 
+            roughness: 0.3, 
+            metalness: 0.9 
+        });
+
+        // A. 軀幹
+        const bodyGeo = new THREE.BoxGeometry(2, 2.4, 3.6);
+        const body = new THREE.Mesh(bodyGeo, skinMat);
+        body.position.y = 0;
         body.castShadow = true;
-        dinoGroup.add(body);
+        body.receiveShadow = true;
+        dino.add(body);
 
-        // 肚子（前面裝飾）
-        const bellyGeo = new THREE.BoxGeometry(3.6, 4, 1);
-        const belly = new THREE.Mesh(bellyGeo, bellyMaterial);
-        belly.position.set(0, 0.5, 2.6);
-        dinoGroup.add(belly);
+        // 腹部裝甲
+        const bellyGeo = new THREE.BoxGeometry(1.7, 1.8, 0.6);
+        const belly = new THREE.Mesh(bellyGeo, bellyMat);
+        belly.position.set(0, -0.1, 1.5);
+        belly.rotation.x = -0.1;
+        body.add(belly);
 
-        // 脖子與頭部群組（方便一起旋轉）
+        // B. 脖子與頭部（精密關節結構）
+        const neckGroup = new THREE.Group();
+        neckGroup.position.set(0, 1.0, 1.0); // 脖子旋轉點
+        body.add(neckGroup);
+
+        const neckGeo = new THREE.BoxGeometry(1.1, 1.4, 1.1);
+        const neck = new THREE.Mesh(neckGeo, skinMat);
+        neck.position.set(0, 0.5, 0);
+        neck.rotation.x = 0.25;
+        neck.castShadow = true;
+        neckGroup.add(neck);
+
+        // 頭部主群組
         const headGroup = new THREE.Group();
-        headGroup.position.set(0, 3.5, 2);
+        headGroup.position.set(0, 1.2, 0.1); 
+        neckGroup.add(headGroup);
 
-        // 腦袋
-        const headGeo = new THREE.BoxGeometry(3.5, 3.5, 5);
-        const head = new THREE.Mesh(headGeo, skinMaterial);
-        head.position.set(0, 1.75, 1.5);
-        head.castShadow = true;
-        headGroup.add(head);
+        // 上顎 (腦袋主體)
+        const upperHeadGeo = new THREE.BoxGeometry(1.6, 1.2, 2.4);
+        upperHeadGeo.translate(0, 0, 0.5); // 將幾何重心移至前方
+        const upperHead = new THREE.Mesh(upperHeadGeo, skinMat);
+        upperHead.castShadow = true;
+        headGroup.add(upperHead);
 
-        // 下巴 (Lower Jaw)
-        const jawGeo = new THREE.BoxGeometry(3.3, 1, 4.5);
-        const jaw = new THREE.Mesh(jawGeo, skinMaterial);
-        jaw.position.set(0, -0.5, 1.75);
-        // 設定旋轉中心在後方
-        jaw.geometry.translate(0, 0, 1.5); 
-        jaw.position.z -= 1.5;
-        jaw.castShadow = true;
-        headGroup.add(jaw);
-
-        // 眼睛
-        const eyeGeo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
-        const eyeL = new THREE.Mesh(eyeGeo, eyeMaterial);
-        eyeL.position.set(1.8, 2.2, 2.5);
+        // 機械眼
+        const eyeGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeL.position.set(0.85, 0.3, 0.5);
         const eyeR = eyeL.clone();
-        eyeR.position.x = -1.8;
+        eyeR.position.x = -0.85;
         headGroup.add(eyeL, eyeR);
 
-        // 牙齒 (簡單排幾顆)
-        for(let i = 0; i < 3; i++) {
-            const toothGeo = new THREE.ConeGeometry(0.2, 0.4, 4);
-            toothGeo.rotateX(Math.PI);
-            const tL = new THREE.Mesh(toothGeo, toothMaterial);
-            tL.position.set(1.5, 0.1, 1.5 + i*1.2);
+        // 下顎（有獨立的張合軸心！）
+        const jawPivot = new THREE.Group();
+        jawPivot.position.set(0, -0.5, -0.2); // 這是嘴巴後方的關節點
+        headGroup.add(jawPivot);
+
+        const jawGeo = new THREE.BoxGeometry(1.4, 0.4, 2.2);
+        jawGeo.translate(0, -0.2, 1.0); // 幾何朝前移
+        const jaw = new THREE.Mesh(jawGeo, skinMat);
+        jaw.castShadow = true;
+        jawPivot.add(jaw);
+
+        // 尖牙
+        const toothGeo = new THREE.ConeGeometry(0.08, 0.25, 4);
+        toothGeo.rotateX(Math.PI); // 尖端向下
+        
+        // 上排牙齒
+        for (let i = 0; i < 4; i++) {
+            const tL = new THREE.Mesh(toothGeo, toothMat);
+            tL.position.set(0.65, -0.61, 0.3 + i * 0.45);
             const tR = tL.clone();
-            tR.position.x = -1.5;
+            tR.position.x = -0.65;
             headGroup.add(tL, tR);
         }
+        
+        // 下排牙齒 (尖端向上)
+        const bottomToothGeo = new THREE.ConeGeometry(0.06, 0.2, 4);
+        for (let i = 0; i < 3; i++) {
+            const tL = new THREE.Mesh(bottomToothGeo, toothMat);
+            tL.position.set(0.55, 0.05, 0.5 + i * 0.45);
+            const tR = tL.clone();
+            tR.position.x = -0.55;
+            jawPivot.add(tL, tR);
+        }
 
-        dinoGroup.add(headGroup);
+        // C. 雙節動態尾巴（擺動更像有機生命體）
+        const tailSection1 = new THREE.Group();
+        tailSection1.position.set(0, 0.1, -1.7);
+        body.add(tailSection1);
 
-        // 尾巴
-        const tailGeo = new THREE.BoxGeometry(2.5, 2.5, 6);
-        const tail = new THREE.Mesh(tailGeo, skinMaterial);
-        tail.position.set(0, 0.5, -4.5);
-        tail.rotation.x = -0.2;
-        tail.castShadow = true;
-        dinoGroup.add(tail);
+        const tailMesh1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 2.0), skinMat);
+        tailMesh1.position.set(0, 0, -0.8);
+        tailMesh1.castShadow = true;
+        tailSection1.add(tailMesh1);
 
-        // 腳部功能
-        function createLeg() {
-            const leg = new THREE.Group();
-            const thigh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 2), skinMaterial);
-            thigh.position.y = -1.5;
+        const tailSection2 = new THREE.Group();
+        tailSection2.position.set(0, 0, -1.6);
+        tailSection1.add(tailSection2);
+
+        const tailMesh2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 1.8), skinMat);
+        tailMesh2.position.set(0, 0, -0.8);
+        tailMesh2.castShadow = true;
+        tailSection2.add(tailMesh2);
+
+        // D. 雙腳系統 (多關節連接)
+        function createLeg(isLeft) {
+            const legGroup = new THREE.Group();
+            const side = isLeft ? 1 : -1;
+
+            // 髖關節球體
+            const hip = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), jointMat);
+            hip.position.set(side * 1.2, -0.7, 0);
+            legGroup.add(hip);
+
+            // 大腿
+            const thighGeo = new THREE.BoxGeometry(0.7, 1.8, 1.2);
+            thighGeo.translate(0, -0.7, -0.1);
+            const thigh = new THREE.Mesh(thighGeo, skinMat);
             thigh.castShadow = true;
-            leg.add(thigh);
+            hip.add(thigh);
 
-            const foot = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1, 3), skinMaterial);
-            foot.position.set(0, -3, 0.5);
+            // 小腿
+            const calfGeo = new THREE.BoxGeometry(0.6, 1.6, 0.7);
+            calfGeo.translate(0, -0.7, 0);
+            const calf = new THREE.Mesh(calfGeo, skinMat);
+            calf.position.set(0, -1.4, -0.2);
+            calf.rotation.x = 0.15;
+            calf.castShadow = true;
+            thigh.add(calf);
+
+            // 腳掌
+            const footGeo = new THREE.BoxGeometry(0.9, 0.4, 1.6);
+            footGeo.translate(0, -0.15, 0.3);
+            const foot = new THREE.Mesh(footGeo, skinMat);
+            foot.position.set(0, -1.4, 0.1);
             foot.castShadow = true;
-            leg.add(foot);
-            return leg;
+            calf.add(foot);
+
+            return legGroup;
         }
 
-        const legL = createLeg();
-        legL.position.set(2.2, -1.5, 0);
-        const legR = createLeg();
-        legR.position.set(-2.2, -1.5, 0);
-        dinoGroup.add(legL, legR);
+        const legL = createLeg(true);
+        const legR = createLeg(false);
+        dino.add(legL, legR);
 
-        // 手臂
-        function createArm() {
-            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.5, 1.5), skinMaterial);
-            arm.castShadow = true;
-            return arm;
+        // E. 萌點十足的小短手
+        function createArm(isLeft) {
+            const armGroup = new THREE.Group();
+            const side = isLeft ? 1 : -1;
+
+            const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), jointMat);
+            shoulder.position.set(side * 1.0, 0.5, 1.3);
+            armGroup.add(shoulder);
+
+            const bicep = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.7, 0.35), skinMat);
+            bicep.position.set(0, -0.25, 0.1);
+            bicep.rotation.x = 0.3;
+            shoulder.add(bicep);
+
+            const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.25), skinMat);
+            forearm.position.set(0, -0.4, 0.2);
+            forearm.rotation.x = -0.7;
+            bicep.add(forearm);
+
+            return armGroup;
         }
-        const armL = createArm();
-        armL.position.set(2.1, 1, 3);
-        armL.rotation.x = 0.3;
-        const armR = createArm();
-        armR.position.set(-2.1, 1, 3);
-        armR.rotation.x = 0.3;
-        dinoGroup.add(armL, armR);
 
-        scene.add(dinoGroup);
-        dinoGroup.position.y = -1;
+        const armL = createArm(true);
+        const armR = createArm(false);
+        body.add(armL, armR);
 
-        // --- 互動變數 ---
+        // 將整隻恐龍上提避開插地
+        dino.position.y = -0.1;
+        scene.add(dino);
+
+        // --- 互動、補間動畫控制與物理平滑 ---
+        const statusEl = document.getElementById('status');
         let mouseX = 0, mouseY = 0;
-        let targetHeadRotX = 0, targetHeadRotY = 0;
+        let targetMouseX = 0, targetMouseY = 0;
+        
         let isRoaring = false;
-        let roarTimer = 0;
+        let roarProgress = 0;
 
-        // 滑鼠移動事件
+        // 計算滑鼠座標 (-1 到 1 區間)
         window.addEventListener('mousemove', (e) => {
-            mouseX = (e.clientX / window.innerWidth) * 2 - 1;
-            mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
-
-            // 讓恐龍頭部朝向滑鼠
-            targetHeadRotY = mouseX * 0.6;
-            targetHeadRotX = -mouseY * 0.4;
+            targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
+            targetMouseY = -(e.clientY / window.innerHeight) * 2 + 1;
         });
 
-        // 滑鼠點擊事件（咆哮！）
-        window.addEventListener('mousedown', () => {
+        // 手指觸控支援
+        window.addEventListener('touchmove', (e) => {
+            if(e.touches.length > 0) {
+                targetMouseX = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+                targetMouseY = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
+            }
+        }, { passive: true });
+
+        // 觸發咆哮函數
+        function triggerRoar() {
             if (!isRoaring) {
                 isRoaring = true;
-                roarTimer = 0;
+                roarProgress = 0;
+                statusEl.innerText = "STATUS: ROARING!!";
+                statusEl.style.color = "#ff1744";
+                statusEl.style.borderColor = "#ff1744";
             }
-        });
+        }
 
-        // 視窗縮放調整
+        window.addEventListener('mousedown', triggerRoar);
+        window.addEventListener('touchstart', triggerRoar, { passive: true });
+
+        // 螢幕自適應排版
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
-        // --- 動畫主循環 ---
+        // --- 主渲染與動畫更新迴圈 (Ticker) ---
         const clock = new THREE.Clock();
 
         function animate() {
             requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
             const time = clock.getElapsedTime();
 
-            // 基礎呼吸/待機動畫
-            dinoGroup.position.y = -1 + Math.sin(time * 2) * 0.15;
-            tail.rotation.y = Math.sin(time * 1.5) * 0.2;
-            tail.rotation.x = -0.2 + Math.cos(time * 2) * 0.05;
-            armL.rotation.x = 0.3 + Math.sin(time * 4) * 0.1;
-            armR.rotation.x = 0.3 - Math.sin(time * 4) * 0.1;
+            // 1. 滑鼠座標平滑緩動 (Lerp 技術) 讓恐龍擺頭非常絲滑、不抖動
+            mouseX += (targetMouseX - mouseX) * 0.1;
+            mouseY += (targetMouseY - mouseY) * 0.1;
 
-            // 頭部跟隨滑鼠（平滑內插）
             if (!isRoaring) {
-                headGroup.rotation.y += (targetHeadRotY - headGroup.rotation.y) * 0.1;
-                headGroup.rotation.x += (targetHeadRotX - headGroup.rotation.x) * 0.1;
-                jaw.rotation.x += (0 - jaw.rotation.x) * 0.2; // 閉嘴
-            } else {
-                // 咆哮動畫
-                roarTimer += 0.05;
+                // A. 待機模式呼吸、尾巴自然晃動
+                body.position.y = Math.sin(time * 2.5) * 0.1;
+                body.rotation.y = Math.sin(time * 1.2) * 0.04;
                 
-                // 下巴張開，頭往後仰再往前震動
-                jaw.rotation.x = Math.min(roarTimer * 1.5, 0.6); 
-                headGroup.rotation.x = -0.3 + Math.sin(roarTimer * 10) * 0.08;
-                headGroup.rotation.y = Math.sin(roarTimer * 5) * 0.05;
+                // 雙節尾巴波浪式律動
+                tailSection1.rotation.y = Math.sin(time * 2) * 0.12;
+                tailSection2.rotation.y = Math.sin(time * 2 - 0.5) * 0.18;
                 
-                // 身體微微顫抖
-                dinoGroup.position.x = Math.sin(roarTimer * 20) * 0.05;
+                // 小手微微晃動
+                armL.rotation.x = Math.sin(time * 3.5) * 0.1;
+                armR.rotation.x = -Math.sin(time * 3.5) * 0.1;
 
-                // 咆哮結束
-                if (roarTimer > Math.PI) {
+                // 腳步交替重心微調，營造生命感
+                legL.rotation.x = Math.sin(time * 2) * 0.04;
+                legR.rotation.x = -Math.sin(time * 2) * 0.04;
+
+                // B. 頭頸部平滑注視滑鼠
+                neckGroup.rotation.y = mouseX * 0.25;
+                neckGroup.rotation.x = -mouseY * 0.12;
+
+                headGroup.rotation.y = mouseX * 0.45;
+                headGroup.rotation.x = -mouseY * 0.22;
+
+                // 待機時嘴巴偶爾微張
+                jawPivot.rotation.x = 0.05 + Math.sin(time * 2.5) * 0.02;
+            } else {
+                // C. 狂暴咆哮模式
+                roarProgress += delta * 4;
+
+                if (roarProgress < Math.PI) {
+                    const amplitude = Math.sin(roarProgress);
+                    
+                    // 身體微蹲後仰
+                    body.position.y = -0.2 - amplitude * 0.15;
+                    body.position.z = -amplitude * 0.2;
+                    body.rotation.x = -amplitude * 0.1;
+
+                    // 脖子與頭用力往後仰
+                    neckGroup.rotation.x = -amplitude * 0.25;
+                    headGroup.rotation.x = -amplitude * 0.35;
+                    
+                    // 下顎大幅度咆哮張開！
+                    jawPivot.rotation.x = amplitude * 0.75;
+
+                    // 尾巴急速狂甩
+                    tailSection1.rotation.y = Math.sin(time * 25) * 0.25;
+                    tailSection2.rotation.y = Math.cos(time * 25) * 0.25;
+
+                    // 短手臂驚慌地在胸前高舉亂揮
+                    armL.rotation.x = -amplitude * 0.6 + Math.sin(time * 40) * 0.15;
+                    armR.rotation.x = -amplitude * 0.6 - Math.sin(time * 40) * 0.15;
+
+                    // 畫面高頻率顫抖 (Jitter Effect) 營造咆哮衝擊波
+                    const jitter = 0.035;
+                    dino.position.x = (Math.random() - 0.5) * jitter;
+                    dino.position.z = (Math.random() - 0.5) * jitter;
+
+                } else {
+                    // 咆哮結束恢復正常狀態
                     isRoaring = false;
-                    dinoGroup.position.x = 0;
+                    dino.position.set(0, -0.1, 0);
+                    statusEl.innerText = "STATUS: STANDBY";
+                    statusEl.style.color = "#00ffcc";
+                    statusEl.style.borderColor = "rgba(0, 255, 204, 0.3)";
                 }
             }
 
-            // 讓整個恐龍身體有一點點微幅的轉向滑鼠效果
-            dinoGroup.rotation.y += (mouseX * 0.2 - dinoGroup.rotation.y) * 0.05;
+            // 科幻底盤緩慢自轉
+            floorGroup.rotation.y = time * 0.08;
 
             renderer.render(scene, camera);
         }
 
+        // 開始渲染！
         animate();
     </script>
 </body>
